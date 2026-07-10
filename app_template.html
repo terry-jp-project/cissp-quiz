@@ -1,0 +1,862 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CISSP 4択問題演習</title>
+<script src="./config.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<style>
+:root{
+  --bg:#0f1420; --panel:#1a2233; --panel2:#232e45; --line:#2e3b58;
+  --text:#e8edf7; --muted:#93a1bd; --accent:#4f8cff; --accent2:#7c5cff;
+  --ok:#2ecc8f; --ng:#ff5c7a; --warn:#ffb84f; --gold:#ffd166;
+}
+*{box-sizing:border-box; margin:0; padding:0;}
+body{font-family:"Hiragino Sans","Yu Gothic UI","Meiryo",sans-serif; background:var(--bg); color:var(--text); min-height:100vh;}
+.wrap{max-width:880px; margin:0 auto; padding:16px 16px 80px;}
+header{display:flex; align-items:center; justify-content:space-between; gap:8px; padding:14px 4px; flex-wrap:wrap;}
+header h1{font-size:1.15rem; background:linear-gradient(90deg,var(--accent),var(--accent2)); -webkit-background-clip:text; background-clip:text; color:transparent;}
+.userchip{background:var(--panel2); border:1px solid var(--line); border-radius:20px; padding:6px 14px; font-size:.85rem; cursor:pointer;}
+nav{display:flex; gap:6px; flex-wrap:wrap; margin-bottom:16px;}
+nav button{flex:1; min-width:100px; background:var(--panel); color:var(--muted); border:1px solid var(--line); border-radius:10px; padding:10px 6px; cursor:pointer; font-size:.85rem;}
+nav button.active{background:linear-gradient(135deg,var(--accent),var(--accent2)); color:#fff; border-color:transparent; font-weight:bold;}
+.card{background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:18px; margin-bottom:14px;}
+.card h2{font-size:1rem; margin-bottom:12px; color:#c9d6ef;}
+.card h3{font-size:.9rem; margin:10px 0 8px; color:#c9d6ef;}
+button.primary{background:linear-gradient(135deg,var(--accent),var(--accent2)); color:#fff; border:none; border-radius:10px; padding:12px 22px; font-size:1rem; cursor:pointer; font-weight:bold;}
+button.primary:disabled{opacity:.4; cursor:not-allowed;}
+button.ghost{background:var(--panel2); color:var(--text); border:1px solid var(--line); border-radius:10px; padding:10px 16px; cursor:pointer;}
+button.small{padding:6px 12px; font-size:.8rem;}
+input[type=text], select{background:var(--panel2); border:1px solid var(--line); color:var(--text); border-radius:8px; padding:10px 12px; font-size:1rem; width:100%;}
+label.opt{display:flex; align-items:center; gap:8px; padding:6px 0; font-size:.9rem; cursor:pointer; color:var(--muted);}
+.grid2{display:grid; grid-template-columns:1fr 1fr; gap:10px;}
+@media(max-width:600px){.grid2{grid-template-columns:1fr;}}
+.hidden{display:none !important;}
+.muted{color:var(--muted); font-size:.85rem;}
+.mode-cards{display:grid; grid-template-columns:1fr 1fr; gap:12px;}
+@media(max-width:600px){.mode-cards{grid-template-columns:1fr;}}
+.mode-card{border:2px solid var(--line); border-radius:14px; padding:16px; cursor:pointer; background:var(--panel2); transition:.15s;}
+.mode-card.sel{border-color:var(--accent); box-shadow:0 0 0 2px rgba(79,140,255,.25);}
+.mode-card b{display:block; margin-bottom:6px;}
+/* quiz */
+.qmeta{display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; font-size:.82rem; color:var(--muted); flex-wrap:wrap; gap:6px;}
+.badge{background:var(--panel2); border:1px solid var(--line); border-radius:14px; padding:3px 10px;}
+.badge.test{border-color:var(--ng); color:var(--ng);}
+.badge.practice{border-color:var(--ok); color:var(--ok);}
+.progressbar{height:6px; background:var(--panel2); border-radius:3px; overflow:hidden; margin-bottom:14px;}
+.progressbar > div{height:100%; background:linear-gradient(90deg,var(--accent),var(--accent2)); transition:width .3s;}
+.qtext{font-size:1.05rem; line-height:1.7; margin-bottom:16px; white-space:pre-wrap;}
+.choices{display:flex; flex-direction:column; gap:10px;}
+.choice{background:var(--panel2); border:2px solid var(--line); border-radius:12px; padding:13px 14px; cursor:pointer; line-height:1.55; font-size:.95rem; display:flex; gap:10px; align-items:flex-start; transition:.12s;}
+.choice:hover{border-color:var(--accent);}
+.choice .key{flex:0 0 22px; height:22px; border-radius:6px; background:var(--line); text-align:center; font-size:.8rem; line-height:22px;}
+.choice.correct{border-color:var(--ok); background:rgba(46,204,143,.12);}
+.choice.wrong{border-color:var(--ng); background:rgba(255,92,122,.12);}
+.choice.disabled{pointer-events:none; opacity:.85;}
+.explain{margin-top:14px; background:var(--panel2); border-left:4px solid var(--accent); border-radius:10px; padding:14px; font-size:.9rem; line-height:1.7; white-space:pre-wrap;}
+.explain .verdict{font-weight:bold; margin-bottom:6px;}
+.verdict.ok{color:var(--ok);} .verdict.ng{color:var(--ng);}
+.quiz-actions{display:flex; justify-content:space-between; align-items:center; margin-top:16px; gap:8px;}
+.star{cursor:pointer; font-size:1.3rem; color:var(--muted); user-select:none;}
+.star.on{color:var(--gold);}
+/* stats */
+.statgrid{display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:10px; margin-bottom:6px;}
+.stat{background:var(--panel2); border:1px solid var(--line); border-radius:12px; padding:12px; text-align:center;}
+.stat .num{font-size:1.5rem; font-weight:bold;}
+.stat .lbl{font-size:.75rem; color:var(--muted); margin-top:4px;}
+.dbar{margin:10px 0;}
+.dbar .top{display:flex; justify-content:space-between; font-size:.85rem; margin-bottom:4px;}
+.dbar .track{height:14px; background:var(--panel2); border-radius:7px; overflow:hidden;}
+.dbar .fill{height:100%; border-radius:7px; transition:width .4s;}
+table{width:100%; border-collapse:collapse; font-size:.82rem;}
+th,td{padding:8px 6px; border-bottom:1px solid var(--line); text-align:left;}
+th{color:var(--muted); font-weight:normal;}
+.qlist-item{border:1px solid var(--line); border-radius:10px; padding:12px; margin-bottom:8px; background:var(--panel2); font-size:.85rem;}
+.qlist-item .q{margin-bottom:6px; line-height:1.5;}
+.qlist-item .meta{color:var(--muted); font-size:.78rem; display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;}
+.pill{display:inline-block; border-radius:10px; padding:1px 8px; font-size:.72rem; border:1px solid var(--line); color:var(--muted); margin-right:4px;}
+.tabbar{display:flex; gap:6px; margin-bottom:12px; flex-wrap:wrap;}
+.tabbar button{background:var(--panel2); border:1px solid var(--line); color:var(--muted); border-radius:8px; padding:7px 14px; cursor:pointer; font-size:.83rem;}
+.tabbar button.active{color:#fff; border-color:var(--accent); background:rgba(79,140,255,.15);}
+.userlist{display:flex; flex-direction:column; gap:8px;}
+.userrow{display:flex; align-items:center; gap:10px; background:var(--panel2); border:1px solid var(--line); border-radius:10px; padding:10px 14px;}
+.userrow .name{flex:1; cursor:pointer; font-weight:bold;}
+.result-donut{font-size:2.6rem; font-weight:bold; text-align:center; margin:10px 0;}
+.center{text-align:center;}
+.footer-note{color:var(--muted); font-size:.72rem; text-align:center; margin-top:30px; line-height:1.6;}
+.toast{position:fixed; bottom:20px; left:50%; transform:translateX(-50%); background:var(--panel2); border:1px solid var(--accent); border-radius:10px; padding:10px 20px; font-size:.85rem; z-index:99; opacity:0; transition:.3s; pointer-events:none;}
+.toast.show{opacity:1;}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <h1>🛡️ CISSP 4択問題演習</h1>
+  <div id="userChip" class="userchip hidden" onclick="userChipClick()">👤 <span id="userChipName"></span></div>
+</header>
+
+<nav id="mainNav" class="hidden">
+  <button data-v="home" onclick="showView('home')">🏠 ホーム</button>
+  <button data-v="stats" onclick="showView('stats')">📊 分析</button>
+  <button data-v="mastered" onclick="showView('mastered')">🏆 マスター済み</button>
+  <button data-v="export" onclick="showView('export')">📤 出力</button>
+</nav>
+
+<!-- ログイン -->
+<div id="view-login" class="view">
+  <div class="card hidden" id="cloudLoginCard">
+    <h2>☁️ ログイン(クラウド同期)</h2>
+    <p class="muted" style="margin-bottom:10px;">メールアドレス宛にログイン用のリンク(マジックリンク)を送ります。パスワードは不要です。学習記録はアカウントごとにクラウドへ保存され、PC・スマホ間で同期されます。</p>
+    <div style="display:flex; gap:8px;">
+      <input type="text" id="loginEmail" placeholder="メールアドレス" inputmode="email" autocomplete="email">
+      <button class="primary" id="btnMagic" onclick="sendMagicLink()" style="white-space:nowrap;">送信</button>
+    </div>
+    <p class="muted" id="loginStatus" style="margin-top:10px;"></p>
+  </div>
+  <div class="card" id="localLoginCard">
+    <h2>ユーザーを選択</h2>
+    <p class="muted" style="margin-bottom:10px;">名前ごとに学習記録(正答率・マスター済み問題)が保存されます。データはこのブラウザ内に保存されます。</p>
+    <div id="userList" class="userlist"></div>
+    <div style="display:flex; gap:8px; margin-top:14px;">
+      <input type="text" id="newUserName" placeholder="新しいユーザー名を入力" maxlength="20">
+      <button class="primary" onclick="createUser()">作成</button>
+    </div>
+  </div>
+</div>
+
+<!-- ホーム -->
+<div id="view-home" class="view hidden">
+  <div class="card">
+    <h2>モードを選択</h2>
+    <div class="mode-cards">
+      <div class="mode-card sel" id="modeTest" onclick="selectMode('test')">
+        <b>📝 テストモード</b>
+        <span class="muted">結果が正答率・分析に記録されます。連続3回正解した問題は「マスター済み」となり出題から外れます。</span>
+      </div>
+      <div class="mode-card" id="modePractice" onclick="selectMode('practice')">
+        <b>🎯 練習モード(お試し)</b>
+        <span class="muted">気軽に問題を解けます。結果は正答率に一切反映されません。</span>
+      </div>
+    </div>
+  </div>
+  <div class="card">
+    <h2>出題設定</h2>
+    <div class="grid2">
+      <div>
+        <h3>ドメイン</h3>
+        <select id="selDomain"></select>
+      </div>
+      <div>
+        <h3>問題数</h3>
+        <select id="selCount">
+          <option value="10" selected>10問</option>
+          <option value="25">25問</option>
+          <option value="50">50問</option>
+          <option value="100">100問</option>
+        </select>
+      </div>
+    </div>
+    <h3>オプション</h3>
+    <label class="opt"><input type="checkbox" id="optWeak"> 苦手ドメインを優先的に出題する</label>
+    <label class="opt"><input type="checkbox" id="optWrong"> 過去に間違えた問題だけ出題する</label>
+    <label class="opt"><input type="checkbox" id="optBookmark"> ⭐ブックマークした問題だけ出題する</label>
+    <label class="opt"><input type="checkbox" id="optMastered"> マスター済みの問題も含める(練習用)</label>
+    <div class="center" style="margin-top:16px;">
+      <button class="primary" onclick="startQuiz()">▶ 開始する</button>
+      <p class="muted" id="poolInfo" style="margin-top:8px;"></p>
+    </div>
+  </div>
+  <div class="card">
+    <h2>📈 現在の成績サマリー</h2>
+    <div id="homeSummary"></div>
+  </div>
+</div>
+
+<!-- クイズ -->
+<div id="view-quiz" class="view hidden">
+  <div class="card">
+    <div class="qmeta">
+      <span id="quizModeBadge" class="badge"></span>
+      <span id="quizDomain" class="badge"></span>
+      <span id="quizProgress"></span>
+      <span id="quizTimer" class="badge">⏱ 0:00</span>
+    </div>
+    <div class="progressbar"><div id="quizBar" style="width:0%"></div></div>
+    <div class="qtext" id="quizQ"></div>
+    <div class="choices" id="quizChoices"></div>
+    <div class="explain hidden" id="quizExplain"></div>
+    <div class="quiz-actions">
+      <span>
+        <span class="star" id="quizStar" onclick="toggleBookmark()">☆</span>
+        <button class="ghost small" onclick="quitQuiz()">中断して終了</button>
+      </span>
+      <button class="primary" id="btnNext" onclick="nextQuestion()" disabled>次へ →</button>
+    </div>
+    <p class="muted" style="margin-top:10px;">キー操作: 1〜4 で選択 / Enter で次へ / B でブックマーク</p>
+  </div>
+</div>
+
+<!-- 結果 -->
+<div id="view-result" class="view hidden">
+  <div class="card center">
+    <h2 id="resultTitle">結果</h2>
+    <div class="result-donut" id="resultScore"></div>
+    <p class="muted" id="resultDetail"></p>
+    <p class="muted" id="resultNote" style="margin-top:6px;"></p>
+  </div>
+  <div class="card">
+    <h2>ドメイン別内訳</h2>
+    <div id="resultDomains"></div>
+  </div>
+  <div class="card">
+    <h2>間違えた問題の復習</h2>
+    <div id="resultWrongList"></div>
+  </div>
+  <div class="center" style="margin:10px 0;">
+    <button class="ghost" onclick="showView('home')">ホームへ</button>
+    <button class="primary" onclick="retrySame()">同じ設定でもう一度</button>
+  </div>
+</div>
+
+<!-- 分析 -->
+<div id="view-stats" class="view hidden">
+  <div class="card">
+    <h2>📊 総合成績(テストモードのみ集計)</h2>
+    <div class="statgrid" id="statTop"></div>
+    <p class="muted" id="statVerdict" style="margin-top:8px; line-height:1.7;"></p>
+  </div>
+  <div class="card">
+    <h2>ドメイン別正答率</h2>
+    <div id="statDomains"></div>
+  </div>
+  <div class="card">
+    <h2>テスト履歴</h2>
+    <div style="overflow-x:auto;"><table id="historyTable">
+      <thead><tr><th>日時</th><th>範囲</th><th>問題数</th><th>正解</th><th>正答率</th></tr></thead>
+      <tbody></tbody>
+    </table></div>
+  </div>
+  <div class="card">
+    <h2>⭐ ブックマークした問題</h2>
+    <div id="bookmarkList"></div>
+  </div>
+</div>
+
+<!-- マスター済み -->
+<div id="view-mastered" class="view hidden">
+  <div class="card">
+    <h2>🏆 マスター済み(正答率が高く出題から除外された問題)</h2>
+    <p class="muted" style="margin-bottom:10px;">テストモードで連続3回正解すると自動的にここへ登録され、通常の出題対象から外れます。「戻す」で再び出題されるようになります。</p>
+    <div class="tabbar" id="masteredTabs"></div>
+    <div id="masteredList"></div>
+  </div>
+</div>
+
+<!-- 出力 -->
+<div id="view-export" class="view hidden">
+  <div class="card">
+    <h2>📤 結果の出力</h2>
+    <h3>レポート(テキスト)</h3>
+    <p class="muted">成績サマリーをテキストレポートとしてダウンロード、またはクリップボードにコピーします。</p>
+    <div style="margin:8px 0 16px; display:flex; gap:8px; flex-wrap:wrap;">
+      <button class="ghost" onclick="exportReport('download')">📄 レポートをダウンロード</button>
+      <button class="ghost" onclick="exportReport('copy')">📋 クリップボードにコピー</button>
+    </div>
+    <h3>CSV(ドメイン別成績+テスト履歴)</h3>
+    <p class="muted">Excel等で分析できるCSV形式です。</p>
+    <div style="margin:8px 0 16px;">
+      <button class="ghost" onclick="exportCSV()">📊 CSVをダウンロード</button>
+    </div>
+    <h3>バックアップ / 引っ越し(JSON)</h3>
+    <p class="muted">学習データ一式を保存します。別のPC・ブラウザに移す場合は書き出したJSONを読み込んでください。</p>
+    <div style="margin:8px 0; display:flex; gap:8px; flex-wrap:wrap;">
+      <button class="ghost" onclick="exportJSON()">💾 JSONを書き出す</button>
+      <button class="ghost" onclick="document.getElementById('importFile').click()">📥 JSONを読み込む</button>
+      <input type="file" id="importFile" accept=".json" class="hidden" onchange="importJSON(event)">
+    </div>
+  </div>
+  <div class="card">
+    <h2>⚠️ データ管理</h2>
+    <button class="ghost" onclick="resetUserData()">このユーザーの学習データをリセット</button>
+  </div>
+</div>
+
+<div class="footer-note">
+  出題内容は <a href="https://tex2e.github.io/blog/security/cissp-notes" style="color:var(--accent)">tex2e CISSP勉強ノート</a> /
+  <a href="https://qiita.com/kau/items/f6f0dc91fbd2cd042966" style="color:var(--accent)">Qiita CISSP記事</a> を参考に作成した学習用教材です。<br>
+  <span id="syncMode"></span> ・ 全<span id="totalQCount"></span>問収録
+</div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+const QUESTIONS = /*__QUESTIONS__*/[];
+const DOMAINS = {
+  1:"1. セキュリティとリスクマネジメント",
+  2:"2. 資産のセキュリティ",
+  3:"3. セキュリティアーキテクチャとエンジニアリング",
+  4:"4. 通信とネットワークセキュリティ",
+  5:"5. アイデンティティとアクセスの管理(IAM)",
+  6:"6. セキュリティの評価とテスト",
+  7:"7. セキュリティの運用",
+  8:"8. ソフトウェア開発セキュリティ"
+};
+const MASTER_STREAK = 3; // 連続正解でマスター
+const QBYID = {}; QUESTIONS.forEach(q=>QBYID[q.id]=q);
+
+// ---------- storage ----------
+// クラウドモード: config.js で SUPABASE_URL / SUPABASE_ANON_KEY が定義され、
+// supabase-js が読み込めた場合のみ有効。それ以外は従来のlocalStorageモード。
+const CLOUD = !!(window.SUPABASE_URL && window.SUPABASE_ANON_KEY && window.supabase);
+const sb = CLOUD ? window.supabase.createClient(window.SUPABASE_URL, window.SUPABASE_ANON_KEY) : null;
+let currentUser = null;
+let cloudUid = null;
+let U = null; // user data
+function loadUsers(){ return JSON.parse(localStorage.getItem("cisspq_users")||"[]"); }
+function saveUsers(list){ localStorage.setItem("cisspq_users", JSON.stringify(list)); }
+function userKey(name){ return "cisspq_data_"+name; }
+function loadUserData(name){
+  const raw = localStorage.getItem(userKey(name));
+  const d = raw ? JSON.parse(raw) : {};
+  return Object.assign({stats:{}, sessions:[], bookmarks:[]}, d);
+}
+let cloudSaveTimer = null;
+function saveUserData(){
+  if(!U) return;
+  if(CLOUD && cloudUid){
+    localStorage.setItem("cisspq_cloud_"+cloudUid, JSON.stringify(U)); // オフライン用キャッシュ
+    clearTimeout(cloudSaveTimer);
+    cloudSaveTimer = setTimeout(cloudSave, 1500); // 連打をまとめて保存
+  } else if(currentUser){
+    localStorage.setItem(userKey(currentUser), JSON.stringify(U));
+  }
+}
+async function cloudSave(){
+  if(!CLOUD || !cloudUid || !U) return;
+  const {error} = await sb.from("quiz_data")
+    .upsert({user_id: cloudUid, data: U, updated_at: new Date().toISOString()});
+  if(error){ console.warn("cloud save failed", error); toast("⚠️ クラウド保存に失敗しました(オフライン?)。データは端末に保持されています"); }
+}
+document.addEventListener("visibilitychange", ()=>{
+  if(document.visibilityState==="hidden" && CLOUD && cloudUid){ clearTimeout(cloudSaveTimer); cloudSave(); }
+});
+
+// ---------- cloud auth ----------
+async function sendMagicLink(){
+  const email = document.getElementById("loginEmail").value.trim();
+  const st = document.getElementById("loginStatus");
+  if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)){ st.textContent = "メールアドレスの形式が正しくありません"; return; }
+  document.getElementById("btnMagic").disabled = true;
+  st.textContent = "送信中...";
+  const {error} = await sb.auth.signInWithOtp({
+    email,
+    options: {emailRedirectTo: location.origin + location.pathname}
+  });
+  document.getElementById("btnMagic").disabled = false;
+  st.textContent = error ? "送信に失敗しました: "+error.message
+    : "✉️ ログイン用リンクを送信しました。メールを確認し、リンクをこのブラウザで開いてください。";
+}
+async function cloudLogin(user){
+  cloudUid = user.id;
+  currentUser = user.email || "user";
+  const {data, error} = await sb.from("quiz_data").select("data").eq("user_id", cloudUid).maybeSingle();
+  if(error){ console.warn("cloud load failed", error); }
+  if(data && data.data && data.data.stats){
+    U = Object.assign({stats:{}, sessions:[], bookmarks:[]}, data.data);
+  } else {
+    // クラウドにまだデータがない: 端末キャッシュがあれば引き継ぐ
+    const cache = localStorage.getItem("cisspq_cloud_"+cloudUid);
+    U = cache ? Object.assign({stats:{},sessions:[],bookmarks:[]}, JSON.parse(cache)) : {stats:{}, sessions:[], bookmarks:[]};
+    cloudSave();
+  }
+  document.getElementById("userChipName").textContent = currentUser;
+  document.getElementById("userChip").classList.remove("hidden");
+  document.getElementById("mainNav").classList.remove("hidden");
+  showView("home");
+}
+async function cloudLogout(){
+  if(!confirm("ログアウトしますか?(データはクラウドに保存済みです)")) return;
+  clearTimeout(cloudSaveTimer);
+  await cloudSave();
+  await sb.auth.signOut();
+  currentUser = null; cloudUid = null; U = null;
+  document.getElementById("userChip").classList.add("hidden");
+  document.getElementById("mainNav").classList.add("hidden");
+  showView("login");
+}
+function userChipClick(){ CLOUD ? cloudLogout() : showView("login"); }
+
+// ---------- views ----------
+function showView(name){
+  document.querySelectorAll(".view").forEach(v=>v.classList.add("hidden"));
+  document.getElementById("view-"+name).classList.remove("hidden");
+  document.querySelectorAll("#mainNav button").forEach(b=>b.classList.toggle("active", b.dataset.v===name));
+  if(name==="login"){
+    document.getElementById("cloudLoginCard").classList.toggle("hidden", !CLOUD);
+    document.getElementById("localLoginCard").classList.toggle("hidden", CLOUD);
+    if(!CLOUD) renderUserList();
+  }
+  if(name==="home"){ renderHomeSummary(); updatePoolInfo(); }
+  if(name==="stats") renderStats();
+  if(name==="mastered") renderMastered(masteredTab);
+  window.scrollTo(0,0);
+}
+function toast(msg){
+  const t=document.getElementById("toast"); t.textContent=msg; t.classList.add("show");
+  setTimeout(()=>t.classList.remove("show"), 2200);
+}
+
+// ---------- users ----------
+function renderUserList(){
+  const list = loadUsers();
+  const el = document.getElementById("userList");
+  el.innerHTML = list.length ? "" : "<p class='muted'>まだユーザーがいません。下で作成してください。</p>";
+  list.forEach(name=>{
+    const d = loadUserData(name);
+    const attempts = Object.values(d.stats).reduce((s,x)=>s+x.a,0);
+    const row = document.createElement("div"); row.className="userrow";
+    row.innerHTML = `<span class="name">👤 ${esc(name)}</span>
+      <span class="muted">通算${attempts}回回答</span>
+      <button class="ghost small" onclick="deleteUser('${esc(name)}',event)">削除</button>`;
+    row.querySelector(".name").onclick = ()=>loginUser(name);
+    el.appendChild(row);
+  });
+}
+function createUser(){
+  const inp = document.getElementById("newUserName");
+  const name = inp.value.trim();
+  if(!name){ toast("名前を入力してください"); return; }
+  if(/[\"\\<>]/.test(name)){ toast("使用できない文字が含まれています"); return; }
+  const list = loadUsers();
+  if(!list.includes(name)){ list.push(name); saveUsers(list); }
+  inp.value="";
+  loginUser(name);
+}
+function deleteUser(name, ev){
+  ev.stopPropagation();
+  if(!confirm(`ユーザー「${name}」と学習データを完全に削除します。よろしいですか?`)) return;
+  saveUsers(loadUsers().filter(n=>n!==name));
+  localStorage.removeItem(userKey(name));
+  if(currentUser===name){ currentUser=null; U=null; localStorage.removeItem("cisspq_last"); }
+  renderUserList();
+}
+function loginUser(name){
+  currentUser = name;
+  U = loadUserData(name);
+  localStorage.setItem("cisspq_last", name);
+  document.getElementById("userChipName").textContent = name;
+  document.getElementById("userChip").classList.remove("hidden");
+  document.getElementById("mainNav").classList.remove("hidden");
+  showView("home");
+}
+
+// ---------- helpers ----------
+function esc(s){ return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;"); }
+function stat(qid){ return U.stats[qid] || {a:0,c:0,streak:0,mastered:false}; }
+function isMastered(qid){ return !!(U.stats[qid] && U.stats[qid].mastered); }
+function domainAcc(){
+  // {d: {a, c}}
+  const r={}; for(let d=1;d<=8;d++) r[d]={a:0,c:0};
+  for(const [qid,s] of Object.entries(U.stats)){
+    const q=QBYID[qid]; if(!q) continue;
+    r[q.d].a += s.a; r[q.d].c += s.c;
+  }
+  return r;
+}
+function accColor(p){ return p>=80?"var(--ok)":(p>=60?"var(--warn)":"var(--ng)"); }
+function fmtDate(ts){ const d=new Date(ts); return `${d.getFullYear()}/${d.getMonth()+1}/${d.getDate()} ${d.getHours()}:${String(d.getMinutes()).padStart(2,"0")}`; }
+function shuffle(arr){ const a=arr.slice(); for(let i=a.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; } return a; }
+
+// ---------- home ----------
+let quizMode = "test";
+function selectMode(m){
+  quizMode = m;
+  document.getElementById("modeTest").classList.toggle("sel", m==="test");
+  document.getElementById("modePractice").classList.toggle("sel", m==="practice");
+}
+function initDomainSelect(){
+  const sel = document.getElementById("selDomain");
+  sel.innerHTML = `<option value="0">すべてのドメイン</option>` +
+    Object.entries(DOMAINS).map(([k,v])=>`<option value="${k}">${v}</option>`).join("");
+  sel.onchange = updatePoolInfo;
+  ["optWeak","optWrong","optBookmark","optMastered"].forEach(id=>document.getElementById(id).onchange=updatePoolInfo);
+}
+function buildPool(){
+  const dom = Number(document.getElementById("selDomain").value);
+  const wrongOnly = document.getElementById("optWrong").checked;
+  const bmOnly = document.getElementById("optBookmark").checked;
+  const inclMastered = document.getElementById("optMastered").checked;
+  let pool = QUESTIONS.filter(q=>{
+    if(dom && q.d!==dom) return false;
+    if(!inclMastered && isMastered(q.id)) return false;
+    if(bmOnly && !U.bookmarks.includes(q.id)) return false;
+    if(wrongOnly){ const s=stat(q.id); if(!(s.a>0 && s.c<s.a)) return false; }
+    return true;
+  });
+  return pool;
+}
+function updatePoolInfo(){
+  if(!U) return;
+  const pool = buildPool();
+  const mastered = Object.values(U.stats).filter(s=>s.mastered).length;
+  document.getElementById("poolInfo").textContent =
+    `出題対象: ${pool.length}問 (全${QUESTIONS.length}問 / マスター済み除外中: ${mastered}問)`;
+}
+function renderHomeSummary(){
+  const acc = domainAcc();
+  const totalA = Object.values(acc).reduce((s,x)=>s+x.a,0);
+  const el = document.getElementById("homeSummary");
+  if(!totalA){ el.innerHTML = "<p class='muted'>まだテストモードの記録がありません。テストモードで解くとここに成績が表示されます。</p>"; return; }
+  el.innerHTML = Object.entries(acc).map(([d,x])=>{
+    const p = x.a? Math.round(100*x.c/x.a) : null;
+    return `<div class="dbar">
+      <div class="top"><span>${DOMAINS[d]}</span><span>${p===null?"未回答":(p+"% ("+x.c+"/"+x.a+")")}</span></div>
+      <div class="track"><div class="fill" style="width:${p||0}%; background:${p===null?"transparent":accColor(p)}"></div></div>
+    </div>`;
+  }).join("");
+}
+
+// ---------- quiz ----------
+let quiz = null; // {list, idx, correct, answers, mode, domainSel, startTs, timerId}
+let lastSettings = null;
+function startQuiz(){
+  const pool = buildPool();
+  if(!pool.length){ toast("条件に合う問題がありません。オプションを見直してください。"); return; }
+  const count = Math.min(Number(document.getElementById("selCount").value), pool.length);
+  const weak = document.getElementById("optWeak").checked;
+  let list;
+  if(weak){
+    // 苦手ドメイン優先: 正答率が低いドメインほど重みを大きく
+    const acc = domainAcc();
+    const weight = q=>{
+      const x = acc[q.d];
+      const p = x.a>=3 ? x.c/x.a : 0.5; // 実績が少ないドメインは中立
+      return 1.5 - p; // 正答率0% => 1.5, 100% => 0.5
+    };
+    const bag = [];
+    pool.forEach(q=>{ const w=Math.round(weight(q)*4); for(let i=0;i<w;i++) bag.push(q); });
+    const seen = new Set(); list = [];
+    for(const q of shuffle(bag)){
+      if(!seen.has(q.id)){ seen.add(q.id); list.push(q); }
+      if(list.length>=count) break;
+    }
+  } else {
+    list = shuffle(pool).slice(0,count);
+  }
+  lastSettings = true;
+  quiz = { list, idx:0, correct:0, answers:[], mode:quizMode, startTs:Date.now() };
+  quiz.timerId = setInterval(updateTimer, 1000);
+  showView("quiz");
+  renderQuestion();
+}
+function retrySame(){ if(lastSettings){ startQuiz(); } else showView("home"); }
+function updateTimer(){
+  if(!quiz) return;
+  const s = Math.floor((Date.now()-quiz.startTs)/1000);
+  document.getElementById("quizTimer").textContent = `⏱ ${Math.floor(s/60)}:${String(s%60).padStart(2,"0")}`;
+}
+let currentOrder = null; // shuffled choice indices
+let answered = false;
+function renderQuestion(){
+  const q = quiz.list[quiz.idx];
+  answered = false;
+  document.getElementById("quizModeBadge").textContent = quiz.mode==="test"?"テストモード":"練習モード";
+  document.getElementById("quizModeBadge").className = "badge "+(quiz.mode==="test"?"test":"practice");
+  document.getElementById("quizDomain").textContent = DOMAINS[q.d].split(".")[0]+". "+DOMAINS[q.d].split(". ")[1];
+  document.getElementById("quizProgress").textContent = `${quiz.idx+1} / ${quiz.list.length}問`;
+  document.getElementById("quizBar").style.width = (100*quiz.idx/quiz.list.length)+"%";
+  document.getElementById("quizQ").textContent = q.q;
+  document.getElementById("quizExplain").classList.add("hidden");
+  document.getElementById("btnNext").disabled = true;
+  document.getElementById("btnNext").textContent = quiz.idx===quiz.list.length-1 ? "結果を見る ✓" : "次へ →";
+  updateStar(q.id);
+  currentOrder = shuffle([0,1,2,3]);
+  const box = document.getElementById("quizChoices");
+  box.innerHTML = "";
+  currentOrder.forEach((ci,i)=>{
+    const div = document.createElement("div");
+    div.className = "choice";
+    div.innerHTML = `<span class="key">${i+1}</span><span>${esc(q.c[ci])}</span>`;
+    div.onclick = ()=>answer(i);
+    box.appendChild(div);
+  });
+}
+function answer(pos){
+  if(answered || !quiz) return;
+  answered = true;
+  const q = quiz.list[quiz.idx];
+  const chosen = currentOrder[pos];
+  const isCorrect = chosen === q.a;
+  const box = document.getElementById("quizChoices");
+  [...box.children].forEach((el,i)=>{
+    el.classList.add("disabled");
+    if(currentOrder[i]===q.a) el.classList.add("correct");
+    else if(i===pos) el.classList.add("wrong");
+  });
+  const ex = document.getElementById("quizExplain");
+  ex.innerHTML = `<div class="verdict ${isCorrect?"ok":"ng"}">${isCorrect?"⭕ 正解!":"❌ 不正解"}</div>${esc(q.e)}`;
+  ex.classList.remove("hidden");
+  document.getElementById("btnNext").disabled = false;
+  if(isCorrect) quiz.correct++;
+  quiz.answers.push({id:q.id, correct:isCorrect});
+  if(quiz.mode==="test"){
+    const s = U.stats[q.id] || (U.stats[q.id]={a:0,c:0,streak:0,mastered:false});
+    s.a++; if(isCorrect){ s.c++; s.streak++; } else s.streak=0;
+    if(!s.mastered && s.streak>=MASTER_STREAK){
+      s.mastered = true; s.masteredAt = Date.now();
+      toast("🏆 この問題をマスターしました!今後は出題されません");
+    }
+    saveUserData();
+  }
+}
+function nextQuestion(){
+  if(!answered) return;
+  if(quiz.idx < quiz.list.length-1){ quiz.idx++; renderQuestion(); }
+  else finishQuiz(false);
+}
+function quitQuiz(){
+  if(!quiz) return;
+  if(quiz.answers.length===0){ clearInterval(quiz.timerId); quiz=null; showView("home"); return; }
+  finishQuiz(true);
+}
+function finishQuiz(aborted){
+  clearInterval(quiz.timerId);
+  const total = quiz.answers.length;
+  const correct = quiz.answers.filter(a=>a.correct).length;
+  const pct = total? Math.round(100*correct/total) : 0;
+  const secs = Math.floor((Date.now()-quiz.startTs)/1000);
+  const domSel = document.getElementById("selDomain");
+  const domLabel = domSel.value==="0" ? "全ドメイン" : DOMAINS[domSel.value];
+  if(quiz.mode==="test" && total>0){
+    U.sessions.push({ts:Date.now(), scope:domLabel, total, correct, secs});
+    if(U.sessions.length>200) U.sessions = U.sessions.slice(-200);
+    saveUserData();
+  }
+  // render result
+  document.getElementById("resultTitle").textContent = (aborted?"中断 — ":"") + (quiz.mode==="test"?"テスト結果":"練習結果(記録なし)");
+  const scoreEl = document.getElementById("resultScore");
+  scoreEl.textContent = pct+"%";
+  scoreEl.style.color = accColor(pct);
+  document.getElementById("resultDetail").textContent = `${correct} / ${total}問 正解 ・ 所要時間 ${Math.floor(secs/60)}分${secs%60}秒`;
+  document.getElementById("resultNote").textContent = quiz.mode==="practice" ? "※ 練習モードのため正答率・分析には反映されていません" :
+    (pct>=70 ? "本試験の合格ラインは700/1000点(概ね70%)です。良いペース!" : "本試験の合格ラインは概ね70%。解説を読み込んで再挑戦しましょう。");
+  // domain breakdown
+  const per = {};
+  quiz.answers.forEach(a=>{ const d=QBYID[a.id].d; per[d]=per[d]||{a:0,c:0}; per[d].a++; if(a.correct)per[d].c++; });
+  document.getElementById("resultDomains").innerHTML = Object.keys(per).sort().map(d=>{
+    const x=per[d]; const p=Math.round(100*x.c/x.a);
+    return `<div class="dbar"><div class="top"><span>${DOMAINS[d]}</span><span>${p}% (${x.c}/${x.a})</span></div>
+      <div class="track"><div class="fill" style="width:${p}%; background:${accColor(p)}"></div></div></div>`;
+  }).join("") || "<p class='muted'>-</p>";
+  // wrong list
+  const wrongs = quiz.answers.filter(a=>!a.correct);
+  document.getElementById("resultWrongList").innerHTML = wrongs.length ? wrongs.map(a=>{
+    const q=QBYID[a.id];
+    return `<div class="qlist-item"><div class="q">${esc(q.q)}</div>
+      <div style="color:var(--ok); margin-bottom:4px;">正解: ${esc(q.c[q.a])}</div>
+      <div class="muted" style="line-height:1.6;">${esc(q.e)}</div></div>`;
+  }).join("") : "<p class='muted'>全問正解です! 🎉</p>";
+  quiz = null;
+  showView("result");
+  document.querySelectorAll("#mainNav button").forEach(b=>b.classList.remove("active"));
+}
+
+// bookmark
+function updateStar(qid){
+  const on = U.bookmarks.includes(qid);
+  const st = document.getElementById("quizStar");
+  st.textContent = on?"★":"☆"; st.classList.toggle("on", on);
+}
+function toggleBookmark(){
+  if(!quiz) return;
+  const qid = quiz.list[quiz.idx].id;
+  const i = U.bookmarks.indexOf(qid);
+  if(i>=0) U.bookmarks.splice(i,1); else U.bookmarks.push(qid);
+  saveUserData(); updateStar(qid);
+  toast(i>=0?"ブックマークを解除しました":"⭐ ブックマークしました");
+}
+
+// keyboard
+document.addEventListener("keydown", e=>{
+  if(!quiz || document.getElementById("view-quiz").classList.contains("hidden")) return;
+  if(e.key>="1" && e.key<="4") answer(Number(e.key)-1);
+  else if(e.key==="Enter" && answered) nextQuestion();
+  else if(e.key.toLowerCase()==="b") toggleBookmark();
+});
+
+// ---------- stats ----------
+function renderStats(){
+  const acc = domainAcc();
+  const totalA = Object.values(acc).reduce((s,x)=>s+x.a,0);
+  const totalC = Object.values(acc).reduce((s,x)=>s+x.c,0);
+  const mastered = Object.values(U.stats).filter(s=>s.mastered).length;
+  const uniq = Object.keys(U.stats).length;
+  document.getElementById("statTop").innerHTML = `
+    <div class="stat"><div class="num">${totalA? Math.round(100*totalC/totalA):0}%</div><div class="lbl">総合正答率</div></div>
+    <div class="stat"><div class="num">${totalA}</div><div class="lbl">総回答数</div></div>
+    <div class="stat"><div class="num">${uniq} / ${QUESTIONS.length}</div><div class="lbl">経験済み問題</div></div>
+    <div class="stat"><div class="num">${mastered}</div><div class="lbl">マスター済み</div></div>`;
+  // verdict: strongest / weakest (min 10 attempts)
+  const rated = Object.entries(acc).filter(([d,x])=>x.a>=10).map(([d,x])=>({d, p:100*x.c/x.a}));
+  let verdict = "";
+  if(rated.length>=2){
+    rated.sort((a,b)=>b.p-a.p);
+    const best = rated[0], worst = rated[rated.length-1];
+    verdict = `💪 最も得意: <b style="color:var(--ok)">${DOMAINS[best.d]}</b> (${Math.round(best.p)}%)<br>` +
+      `📚 最も苦手: <b style="color:var(--ng)">${DOMAINS[worst.d]}</b> (${Math.round(worst.p)}%) — 「苦手ドメインを優先」オプションで重点的に復習しましょう。`;
+  } else {
+    verdict = "各ドメイン10問以上回答すると、得意・苦手ドメインの判定が表示されます。";
+  }
+  document.getElementById("statVerdict").innerHTML = verdict;
+  document.getElementById("statDomains").innerHTML = Object.entries(acc).map(([d,x])=>{
+    const p = x.a? Math.round(100*x.c/x.a) : null;
+    const dq = QUESTIONS.filter(q=>q.d==d).length;
+    const dm = QUESTIONS.filter(q=>q.d==d && isMastered(q.id)).length;
+    return `<div class="dbar">
+      <div class="top"><span>${DOMAINS[d]} <span class="pill">収録${dq}問</span><span class="pill">🏆${dm}</span></span>
+      <span>${p===null?"未回答":p+"% ("+x.c+"/"+x.a+")"}</span></div>
+      <div class="track"><div class="fill" style="width:${p||0}%; background:${p===null?"transparent":accColor(p)}"></div></div></div>`;
+  }).join("");
+  // history
+  const tb = document.querySelector("#historyTable tbody");
+  const ss = U.sessions.slice().reverse().slice(0,30);
+  tb.innerHTML = ss.length? ss.map(s=>{
+    const p = Math.round(100*s.correct/s.total);
+    return `<tr><td>${fmtDate(s.ts)}</td><td>${esc(s.scope)}</td><td>${s.total}</td><td>${s.correct}</td>
+      <td style="color:${accColor(p)}">${p}%</td></tr>`;
+  }).join("") : "<tr><td colspan='5' class='muted'>まだテスト履歴がありません</td></tr>";
+  // bookmarks
+  const bl = document.getElementById("bookmarkList");
+  bl.innerHTML = U.bookmarks.length? U.bookmarks.map(id=>{
+    const q=QBYID[id]; if(!q) return "";
+    return `<div class="qlist-item"><div class="q">${esc(q.q)}</div>
+      <div style="color:var(--ok); margin-bottom:4px;">正解: ${esc(q.c[q.a])}</div>
+      <div class="meta"><span>${DOMAINS[q.d]}</span>
+      <button class="ghost small" onclick="removeBookmark('${id}')">解除</button></div></div>`;
+  }).join("") : "<p class='muted'>クイズ中に ☆ を押すとここに登録されます。</p>";
+}
+function removeBookmark(id){
+  U.bookmarks = U.bookmarks.filter(x=>x!==id); saveUserData(); renderStats();
+}
+
+// ---------- mastered ----------
+let masteredTab = 0;
+function renderMastered(tab){
+  masteredTab = tab||0;
+  const tabs = document.getElementById("masteredTabs");
+  const counts = {};
+  for(let d=1;d<=8;d++) counts[d] = QUESTIONS.filter(q=>q.d===d && isMastered(q.id)).length;
+  const totalM = Object.values(counts).reduce((a,b)=>a+b,0);
+  tabs.innerHTML = `<button class="${masteredTab===0?'active':''}" onclick="renderMastered(0)">すべて (${totalM})</button>` +
+    Object.keys(DOMAINS).map(d=>`<button class="${masteredTab==d?'active':''}" onclick="renderMastered(${d})">D${d} (${counts[d]})</button>`).join("");
+  const list = QUESTIONS.filter(q=>isMastered(q.id) && (masteredTab===0 || q.d===masteredTab));
+  document.getElementById("masteredList").innerHTML = list.length? list.map(q=>{
+    const s = stat(q.id);
+    return `<div class="qlist-item"><div class="q">${esc(q.q)}</div>
+      <div style="color:var(--ok); margin-bottom:4px;">正解: ${esc(q.c[q.a])}</div>
+      <div class="meta"><span>${DOMAINS[q.d]} ・ 通算 ${s.c}/${s.a} 正解 ・ ${s.masteredAt?fmtDate(s.masteredAt)+" 達成":""}</span>
+      <button class="ghost small" onclick="unmaster('${q.id}')">出題に戻す</button></div></div>`;
+  }).join("") : "<p class='muted'>まだマスター済みの問題はありません。テストモードで同じ問題に連続3回正解すると登録されます。</p>";
+}
+function unmaster(id){
+  if(U.stats[id]){ U.stats[id].mastered=false; U.stats[id].streak=0; saveUserData(); }
+  renderMastered(masteredTab); toast("出題対象に戻しました");
+}
+
+// ---------- export ----------
+function buildReport(){
+  const acc = domainAcc();
+  const totalA = Object.values(acc).reduce((s,x)=>s+x.a,0);
+  const totalC = Object.values(acc).reduce((s,x)=>s+x.c,0);
+  const mastered = Object.values(U.stats).filter(s=>s.mastered).length;
+  const lines = [];
+  lines.push("========================================");
+  lines.push(" CISSP 演習 成績レポート");
+  lines.push("========================================");
+  lines.push(`ユーザー: ${currentUser}`);
+  lines.push(`出力日時: ${fmtDate(Date.now())}`);
+  lines.push("");
+  lines.push(`総合正答率: ${totalA?Math.round(100*totalC/totalA):0}% (${totalC}/${totalA})`);
+  lines.push(`経験済み問題: ${Object.keys(U.stats).length}/${QUESTIONS.length}問`);
+  lines.push(`マスター済み: ${mastered}問`);
+  lines.push("");
+  lines.push("--- ドメイン別正答率 ---");
+  for(const [d,x] of Object.entries(acc)){
+    const p = x.a? Math.round(100*x.c/x.a)+"%" : "未回答";
+    lines.push(`${DOMAINS[d]}: ${p}${x.a?` (${x.c}/${x.a})`:""}`);
+  }
+  lines.push("");
+  lines.push("--- 直近のテスト履歴 ---");
+  U.sessions.slice(-10).reverse().forEach(s=>{
+    lines.push(`${fmtDate(s.ts)}  ${s.scope}  ${s.correct}/${s.total} (${Math.round(100*s.correct/s.total)}%)`);
+  });
+  return lines.join("\n");
+}
+function download(filename, content, type){
+  const blob = new Blob([content], {type});
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob); a.download = filename; a.click();
+  URL.revokeObjectURL(a.href);
+}
+function exportReport(how){
+  const rep = buildReport();
+  if(how==="copy"){ navigator.clipboard.writeText(rep).then(()=>toast("コピーしました")); }
+  else download(`cissp_report_${currentUser}.txt`, rep, "text/plain;charset=utf-8");
+}
+function exportCSV(){
+  const acc = domainAcc();
+  let csv = "﻿種別,ドメイン,回答数,正解数,正答率(%)\n";
+  for(const [d,x] of Object.entries(acc)){
+    csv += `ドメイン別,${DOMAINS[d]},${x.a},${x.c},${x.a?Math.round(100*x.c/x.a):""}\n`;
+  }
+  csv += "\n種別,日時,範囲,問題数,正解数,正答率(%)\n";
+  U.sessions.forEach(s=>{
+    csv += `履歴,${fmtDate(s.ts)},${s.scope},${s.total},${s.correct},${Math.round(100*s.correct/s.total)}\n`;
+  });
+  download(`cissp_stats_${currentUser}.csv`, csv, "text/csv;charset=utf-8");
+}
+function exportJSON(){
+  download(`cissp_backup_${currentUser}.json`, JSON.stringify({user:currentUser, data:U}, null, 1), "application/json");
+}
+function importJSON(ev){
+  const f = ev.target.files[0]; if(!f) return;
+  const r = new FileReader();
+  r.onload = ()=>{
+    try{
+      const obj = JSON.parse(r.result);
+      if(!obj.data || !obj.data.stats) throw new Error("format");
+      U = Object.assign({stats:{},sessions:[],bookmarks:[]}, obj.data);
+      saveUserData();
+      toast("読み込みました"); renderStats?.(); showView("stats");
+    }catch(e){ toast("読み込みに失敗しました(形式が不正です)"); }
+  };
+  r.readAsText(f);
+  ev.target.value = "";
+}
+function resetUserData(){
+  if(!confirm(`「${currentUser}」の学習データ(正答率・履歴・マスター済み)をすべてリセットします。よろしいですか?`)) return;
+  U = {stats:{}, sessions:[], bookmarks:[]};
+  saveUserData(); toast("リセットしました"); showView("home");
+}
+
+// ---------- init ----------
+initDomainSelect();
+document.getElementById("totalQCount").textContent = QUESTIONS.length;
+document.getElementById("newUserName").addEventListener("keydown", e=>{ if(e.key==="Enter") createUser(); });
+document.getElementById("loginEmail")?.addEventListener("keydown", e=>{ if(e.key==="Enter") sendMagicLink(); });
+document.getElementById("syncMode").textContent = CLOUD ? "☁️ クラウド同期: 有効" : "💾 保存先: このブラウザ(localStorage)";
+if(CLOUD){
+  showView("login");
+  sb.auth.getSession().then(({data:{session}})=>{ if(session && !currentUser) cloudLogin(session.user); });
+  sb.auth.onAuthStateChange((ev, session)=>{
+    if(ev==="SIGNED_IN" && session && !currentUser) cloudLogin(session.user);
+  });
+} else {
+  const last = localStorage.getItem("cisspq_last");
+  if(last && loadUsers().includes(last)) loginUser(last);
+  else showView("login");
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,17 @@
+# OS
+.DS_Store
+Thumbs.db
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# エディタ
+.vscode/
+.idea/
+
+# 注意: deploy/config.js は Supabase の URL と anon キーを入れる想定です。
+# anon キーは公開前提のキー(RLSで保護)なのでコミットして構いませんが、
+# もし service_role キー等の秘密を誤って入れた場合はコミットしないでください。
